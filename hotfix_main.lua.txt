@@ -1,0 +1,35 @@
+-- ============================================================================
+-- 暗夜抉择 (RogueGame) xLua 热更新入口脚本
+-- 加载优先级：persistentDataPath/HotfixLua -> StreamingAssets/HotfixLua -> Resources/HotfixLua
+-- 开发期修改本文件后，在游戏内按 F8 即可直接热重载验证！
+-- ============================================================================
+
+local CS = CS
+local UnityEngine = CS.UnityEngine
+local RogueGame = CS.RogueGame
+
+UnityEngine.Debug.Log("[HotfixLua] hotfix_main.lua.txt 加载成功！")
+
+-- 示例 1：热修改（无侵入覆盖）某个 C# 方法（需要时取消注释即可生效）
+--[[
+xlua.hotfix(RogueGame.PlayerController, 'ApplyBasicStatUpgrade', function(self, id, rarityMultiplier, rarityPrefix, overrideColor)
+    -- 例如：线上活动期间临时把升级属性收益再额外放大 1.2 倍
+    local boosted = (rarityMultiplier or 1.0) * 1.2
+    self:ApplyBasicStatUpgrade(id, boosted, rarityPrefix or "热更活动", overrideColor)
+end)
+--]]
+
+-- 示例 2：线上热调白天/黑夜时长或 Boss 数值（无需重打包）
+--[[
+xlua.hotfix(RogueGame.DayNightManager, 'Start', function(self)
+    self.dayDuration = 35.0
+    self.nightDuration = 55.0
+    UnityEngine.Debug.Log("[HotfixLua] 已热更新昼夜时长为 35s / 55s")
+end)
+--]]
+
+-- 释放 LuaEnv 前由 HotfixManager 自动调用，解除所有热更委托防止 Dispose 报错
+function hotfix_cleanup()
+    -- 如果上面注册了 xlua.hotfix(Type, 'Method', fn)，在这里统一置 nil：
+    -- xlua.hotfix(RogueGame.PlayerController, 'ApplyBasicStatUpgrade', nil)
+end

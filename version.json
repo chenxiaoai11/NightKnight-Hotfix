@@ -1,0 +1,11 @@
+{
+    "version": "1.0.0",
+    "baseUrl": "https://cdn.jsdelivr.net/gh/chenxiaoai11/NightKnight-Hotfix@main/",
+    "files": [
+        {
+            "name": "hotfix_main.lua.txt",
+            "url": "hotfix_main.lua.txt",
+            "md5": "41d243e15d5c565cb71d67dac7a0631e"
+        }
+    ]
+}
