@@ -1,35 +1,59 @@
 -- ============================================================================
--- 暗夜抉择 (RogueGame) xLua 热更新入口脚本
--- 加载优先级：persistentDataPath/HotfixLua -> StreamingAssets/HotfixLua -> Resources/HotfixLua
--- 开发期修改本文件后，在游戏内按 F8 即可直接热重载验证！
+-- 暗夜抉择 (RogueGame) xLua + Addressables 联动热更新入口脚本 (v1.1.0)
+-- 本次热更内容：远程新增敌人【寒霜魔蝠 FrostBat】（贴图来自 Addressables: Monsters/FrostBat）
+-- 开发期修改本文件后，在游戏内按 F8 即可热重载验证！
 -- ============================================================================
 
 local CS = CS
 local UnityEngine = CS.UnityEngine
 local RogueGame = CS.RogueGame
+local util = require 'xlua.util'
 
-UnityEngine.Debug.Log("[HotfixLua] hotfix_main.lua.txt 加载成功！")
+UnityEngine.Debug.Log("[HotfixLua] v1.1.0 hotfix_main.lua.txt 加载成功！（含远程热更新怪：寒霜魔蝠 FrostBat）")
 
--- 示例 1：热修改（无侵入覆盖）某个 C# 方法（需要时取消注释即可生效）
---[[
-xlua.hotfix(RogueGame.PlayerController, 'ApplyBasicStatUpgrade', function(self, id, rarityMultiplier, rarityPrefix, overrideColor)
-    -- 例如：线上活动期间临时把升级属性收益再额外放大 1.2 倍
-    local boosted = (rarityMultiplier or 1.0) * 1.2
-    self:ApplyBasicStatUpgrade(id, boosted, rarityPrefix or "热更活动", overrideColor)
+local FROST_BAT_NAME = "Monster_FrostBat_Hotfix"
+local FROST_BAT_ADDRESS = "Monsters/FrostBat"
+local FROST_BAT_CHANCE = 0.28
+
+-- 1. 拦截夜晚刷怪器：有 28% 概率将新刷出的小怪变为【寒霜魔蝠】，使用 Addressables 远程下载的新贴图
+util.hotfix_ex(RogueGame.WaveSpawner, 'SpawnMonster', function(self, kind, customPos)
+    local ai = self:SpawnMonster(kind, customPos)
+    if ai ~= nil and math.random() < FROST_BAT_CHANCE then
+        local ok, frostSprite = RogueGame.AssetService.TryGetCachedSprite(FROST_BAT_ADDRESS)
+        if ok and frostSprite ~= nil and ai.spriteRenderer ~= nil then
+            ai.gameObject.name = FROST_BAT_NAME
+            ai.spriteRenderer.sprite = frostSprite
+            ai.spriteRenderer.color = UnityEngine.Color(0.92, 0.97, 1.0, 1.0)
+
+            -- 寒霜魔蝠专属数值：高速俯冲、高幅振翅飞行、高经验回报
+            ai.maxHealth = 42.0
+            ai.attackDamage = 15.0
+            ai.moveSpeed = 4.45
+            ai.expDrop = 10
+            ai.hopFrequency = 15.0
+            ai.hopAmplitude = 0.42
+            ai.walkTiltDeg = 12.0
+            ai.transform.localScale = UnityEngine.Vector3(1.05, 1.05, 1.0)
+
+            -- 冰霜出场特效
+            local pos = ai.transform.position + UnityEngine.Vector3(0, 0.4, 0)
+            RogueGame.VfxUtils.SpawnBurst(pos, UnityEngine.Color(0.45, 0.88, 1.0, 0.95), 10)
+        end
+    end
+    return ai
 end)
---]]
 
--- 示例 2：线上热调白天/黑夜时长或 Boss 数值（无需重打包）
---[[
-xlua.hotfix(RogueGame.DayNightManager, 'Start', function(self)
-    self.dayDuration = 35.0
-    self.nightDuration = 55.0
-    UnityEngine.Debug.Log("[HotfixLua] 已热更新昼夜时长为 35s / 55s")
+-- 2. 寒霜魔蝠死亡时追加冰晶爆裂特效
+util.hotfix_ex(RogueGame.MonsterAI, 'Die', function(self)
+    if self ~= nil and self.gameObject ~= nil and self.gameObject.name == FROST_BAT_NAME then
+        local pos = self.transform.position + UnityEngine.Vector3(0, 0.35, 0)
+        RogueGame.VfxUtils.SpawnBurst(pos, UnityEngine.Color(0.45, 0.90, 1.0, 0.98), 16)
+    end
+    self:Die()
 end)
---]]
 
 -- 释放 LuaEnv 前由 HotfixManager 自动调用，解除所有热更委托防止 Dispose 报错
 function hotfix_cleanup()
-    -- 如果上面注册了 xlua.hotfix(Type, 'Method', fn)，在这里统一置 nil：
-    -- xlua.hotfix(RogueGame.PlayerController, 'ApplyBasicStatUpgrade', nil)
+    xlua.hotfix(RogueGame.WaveSpawner, 'SpawnMonster', nil)
+    xlua.hotfix(RogueGame.MonsterAI, 'Die', nil)
 end
